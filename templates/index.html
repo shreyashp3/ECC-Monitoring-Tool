@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Website Health Monitoring Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .email-dropdown {
+            position: relative;
+            width: 100%;
+        }
+
+        .email-list {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 50;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .email-item {
+            padding: 0.5rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .email-item:hover {
+            background-color: #f7fafc;
+        }
+
+        .status-up {
+            color: green;
+            font-weight: bold;
+        }
+
+        .status-down {
+            color: red;
+            font-weight: bold;
+        }
+
+        .website-link {
+            color: #3498db;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .website-link:hover {
+            color: #2980b9;
+            text-decoration: underline;
+        }
+
+        .dashboard-section {
+            transition: all 0.3s ease-in-out;
+        }
+
+        .dashboard-section:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .company-header {
+            background: linear-gradient(to right, #ffffff, #f8fafc);
+        }
+
+        /* Optional: Add a subtle pattern background */
+        .bg-pattern {
+            background-image: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%239C92AC' fill-opacity='0.05' fill-rule='evenodd'%3E%3Ccircle cx='3' cy='3' r='3'/%3E%3Ccircle cx='13' cy='13' r='3'/%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        /* Add to your existing <style> tag */
+        .search-highlight {
+            background-color: #fdf5b2;
+            padding: 0.1em 0.2em;
+            border-radius: 0.2em;
+        }
+
+        #search-results {
+            max-height: 400px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
+        }
+
+        #search-results::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #search-results::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        #search-results::-webkit-scrollbar-thumb {
+            background-color: rgba(156, 163, 175, 0.5);
+            border-radius: 3px;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #search-results:not(.hidden) {
+            animation: slideDown 0.2s ease-out;
+        }
+
+        @keyframes highlightRow {
+            0% {
+                background-color: transparent;
+            }
+
+            20% {
+                background-color: rgba(33, 114, 235, 0.2);
+                /* light blue highlight */
+            }
+
+            100% {
+                background-color: transparent;
+            }
+        }
+
+        .highlight-row {
+            animation: highlightRow 800ms ease-out;
+        }
+
+        /* Add a hover state for the table rows for better UX */
+        .status-table-row:hover {
+            background-color: rgba(0, 0, 0, 0.02);
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100">
+    <div class="bg-white shadow-md">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center">
+                    <div class="relative w-48 h-12">
+                        <img src="/static/expertcloudconsultinglogo.png" alt="Expert Cloud Consulting"
+                            class="h-12 mr-4 object-contain"
+                            onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <!-- Fallback content when image fails to load -->
+                        <div class="hidden text-gray-800 font-bold text-lg">
+                            ECC
+                        </div>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-gray-800">Expert Cloud Consulting</h1>
+                        <p class="text-sm text-gray-600">Website Health Monitoring System</p>
+                    </div>
+                </div>
+                <div class="text-sm text-gray-600">
+                    Powered by ECC Technology
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="container mx-auto px-4 py-8 bg-gray-50 min-h-screen">
+        <!-- <h1 class="text-3xl font-bold mb-8 text-center text-gray-800">Website Health Monitoring Dashboard</h1> -->
+
+        <div id="flash-messages">
+            <!-- Flash messages will be dynamically added here -->
+        </div>
+
+        <div class="border-b border-gray-200 mb-8"></div>
+
+        <!-- Email Settings Section -->
+        <div class="dashboard-section bg-white shadow-md rounded-lg px-8 pt-6 pb-8 mb-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-800 flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
+                    </path>
+                </svg>
+                Email Settings
+            </h2>
+            <div class="mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <label class="block text-gray-700 text-sm font-bold" for="emailInput">
+                        Current Active Email:
+                    </label>
+                    <button type="button" id="addEmailBtn"
+                        class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
+                        Add New Email
+                    </button>
+                </div>
+
+                <!-- Email Input Container -->
+                <div class="email-dropdown mb-4">
+                    <input
+                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                        id="emailInput" type="email" value="{{ email_receiver }}" placeholder="Click to view emails"
+                        readonly>
+                    <div id="emailList" class="email-list hidden">
+                        <!-- Email items will be dynamically added here -->
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end">
+                    <button type="button" id="send-alert-email"
+                        class="bg-yellow-500 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
+                        Send Alert Email
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Search Section -->
+        <div class="dashboard-section bg-white shadow-md rounded-lg px-8 pt-6 pb-8 mb-6">
+            <div class="relative">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800 flex items-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z">
+                            </path>
+                        </svg>
+                        Quick Find
+                    </h2>
+                    <div class="flex items-center space-x-2">
+                        <span id="search-stats" class="text-sm text-gray-500"></span>
+                        <div class="bg-gray-200 h-4 w-px mx-2"></div>
+                        <button id="clear-search" class="text-sm text-gray-500 hover:text-gray-700 hidden">
+                            Clear
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative">
+                    <input type="text" id="website-search"
+                        class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Search websites by URL or company name...">
+                    <div class="absolute left-3 top-3.5 text-gray-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z">
+                            </path>
+                        </svg>
+                    </div>
+                    <kbd id="search-shortcut"
+                        class="absolute right-3 top-3 px-2 py-1 text-xs font-semibold text-gray-500 bg-gray-100 border border-gray-300 rounded">
+                        ⌘ K
+                    </kbd>
+                </div>
+
+                <div id="search-results"
+                    class="absolute w-full mt-2 bg-white rounded-lg shadow-lg border border-gray-200 z-50 hidden">
+                    <div class="p-4">
+                        <div id="no-results" class="text-center py-8 hidden">
+                            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                </path>
+                            </svg>
+                            <p class="mt-4 text-gray-500">No websites found matching your search</p>
+                        </div>
+                        <ul id="search-results-list" class="divide-y divide-gray-200">
+                            <!-- Search results will be populated here -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modified Website Management Section -->
+        <div class="dashboard-section bg-white shadow-md rounded-lg px-8 pt-6 pb-8 mb-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-800 flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z">
+                    </path>
+                </svg>
+                Website Management
+            </h2>
+            <form id="add-website-form" class="mb-4">
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2" for="company_name">
+                        Company Name:
+                    </label>
+                    <input
+                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mb-4"
+                        id="company_name" name="company_name" type="text" placeholder="Enter company name" required>
+
+                    <label class="block text-gray-700 text-sm font-bold mb-2" for="new_website">
+                        Website URL:
+                    </label>
+                    <input
+                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                        id="new_website" name="new_website" type="url" placeholder="https://example.com" required>
+                </div>
+                <div class="flex items-center justify-between">
+                    <button
+                        class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
+                        type="submit">
+                        <span class="loader hidden" id="add-website-loader"></span>
+                        Add Website
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Monitored Websites Section -->
+        <div class="bg-white shadow-md rounded px-8 pt-6 pb-8 mb-4">
+            <button id="toggle-websites-btn"
+                class="w-full flex justify-between items-center text-left focus:outline-none">
+                <div class="flex items-center space-x-2">
+                    <h2 class="text-xl font-semibold">Monitored Websites</h2>
+                    <span class="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded-full"
+                        id="website-count">
+                        0 sites
+                    </span>
+                </div>
+                <svg id="chevron-icon" class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+
+            <div id="websites-container" class="mt-4 transition-all duration-300 ease-in-out overflow-hidden max-h-0">
+                <ul id="monitored-websites" class="list-none divide-y divide-gray-200">
+                    <!-- Websites will be dynamically added here -->
+                </ul>
+            </div>
+        </div>
+
+        <!-- Replace the Website Status Section with this -->
+        <div class="dashboard-section bg-white shadow-md rounded-lg px-8 pt-6 pb-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-semibold text-gray-800 flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z">
+                        </path>
+                    </svg>
+                    Website Status
+                </h2>
+                <button id="refreshMonitoringBtn"
+                    class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+                        </path>
+                    </svg>
+                    <span>Refresh Status</span>
+                </button>
+            </div>
+
+            <div id="status-loader" class="text-center mb-4 hidden">
+                <div class="loader"></div>
+                <span>Loading status...</span>
+            </div>
+
+            <!-- Status Table -->
+            <div class="overflow-x-auto">
+                <table class="min-w-full leading-normal">
+                    <thead>
+                        <tr>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                Timestamp
+                            </th>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                Company Name
+                            </th>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                Website
+                            </th>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                Status
+                            </th>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                Response Time
+                            </th>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                Status Code
+                            </th>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                SSL Valid
+                            </th>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                SSL Days Remaining
+                            </th>
+                            <th
+                                class="px-5 py-3 border-b-2 border-gray-200 bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                Domain Days Remaining
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="status-table-body">
+                        <!-- Status data will be dynamically added here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Add New Email Dialog -->
+        <div id="addEmailDialog"
+            class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+            <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <h3 class="text-lg leading-6 font-medium text-gray-900">Add New Email</h3>
+                    <div class="mt-2">
+                        <input type="email" id="newEmailInput"
+                            class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                            placeholder="Enter email address">
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <button id="cancelAddEmail"
+                            class="mr-2 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">
+                            Cancel
+                        </button>
+                        <button id="confirmAddEmail"
+                            class="px-4 py-2 text-sm font-medium text-white bg-blue-500 rounded-md hover:bg-blue-600">
+                            Add Email
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                // Global variables
+                let statusCache = new Map();
+                let isPolling = false;
+                let emailList = [];
+                const POLLING_INTERVAL = 5000;
+                let websiteData = [];
+
+                // Utility Functions
+                function showFlashMessage(message, type) {
+                    const flashDiv = document.createElement('div');
+                    flashDiv.className = `fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg transform transition-transform duration-300 ease-in-out ${type === 'success' ? 'bg-green-500' : 'bg-red-500'
+                        } text-white`;
+                    flashDiv.innerHTML = `<span class="block">${message}</span>`;
+                    document.body.appendChild(flashDiv);
+
+                    setTimeout(() => {
+                        flashDiv.style.transform = 'translateX(0)';
+                    }, 100);
+
+                    setTimeout(() => {
+                        flashDiv.style.transform = 'translateX(100%)';
+                        setTimeout(() => {
+                            flashDiv.remove();
+                        }, 300);
+                    }, 3000);
+                }
+
+                function setLoadingState(element, isLoading) {
+                    if (!element) return;
+                    element.disabled = isLoading;
+                    if (isLoading) {
+                        element.classList.add('button-loading');
+                    } else {
+                        element.classList.remove('button-loading');
+                    }
+                }
+
+                // Website Status Functions
+                // Modify the updateStatusTable function to populate websiteData
+                function updateStatusTable(data) {
+                    const tableBody = document.getElementById('status-table-body');
+                    if (!tableBody) {
+                        console.error('Status table body not found');
+                        return;
+                    }
+
+                    tableBody.innerHTML = '';
+
+                    if (data && data.length > 0) {
+                        data.forEach(function (item) {
+                            const row = tableBody.insertRow();
+                            row.className = 'status-table-row'; // Add this class
+                            row.innerHTML = `
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">${item.timestamp}</td>
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">${item.company_name}</td>
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">
+                    <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="website-link">
+                        ${item.url}
+                    </a>
+                </td>
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">
+                    <span class="${item.status === 'Up' ? 'status-up' : 'status-down'}">${item.status}</span>
+                </td>
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">${item.response_time || '-'}</td>
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">${item.status_code || '-'}</td>
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">${item.ssl_valid ? 'Yes' : 'No'}</td>
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">${item.ssl_days_remaining || '-'}</td>
+                <td class="px-5 py-5 border-b border-gray-200 bg-white text-sm">${item.domain_days_remaining || '-'}</td>
+            `;
+                        });
+                    } else {
+                        const row = tableBody.insertRow();
+                        const cell = row.insertCell();
+                        cell.colSpan = 9;
+                        cell.className = "px-5 py-5 border-b border-gray-200 bg-white text-sm text-center";
+                        cell.textContent = "No data available";
+                    }
+                }
+
+                function updateWebsiteList(websites) {
+                    const websiteList = document.getElementById('monitored-websites');
+                    const websiteCount = document.getElementById('website-count');
+
+                    if (!websiteList || !websiteCount) {
+                        console.error('Website list container or count element not found');
+                        return;
+                    }
+
+                    // Update the count
+                    websiteCount.textContent = `${websites.length} sites`;
+
+                    websiteList.innerHTML = '';
+                    websites.forEach(function (website) {
+                        const li = document.createElement('li');
+                        li.className = 'py-3 flex justify-between items-center hover:bg-gray-50';
+                        li.innerHTML = `
+            <span class="text-gray-800">${website}</span>
+            <div>
+                <button onclick="updateWebsite('${website}')" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-1 px-2 rounded text-xs mr-2">
+                    Update
+                </button>
+                <button onclick="removeWebsite('${website}')" class="bg-red-500 hover:bg-red-700 text-white font-bold py-1 px-2 rounded text-xs">
+                    Remove
+                </button>
+            </div>
+        `;
+                        websiteList.appendChild(li);
+                    });
+                }
+
+                async function pollWebsiteStatus() {
+                    if (isPolling) return;
+                    isPolling = true;
+
+                    try {
+                        const response = await axios.get('/get_updates', {
+                            params: { _: new Date().getTime() }
+                        });
+
+                        if (response.data && response.data.data) {
+                            response.data.data.forEach(status => {
+                                const cacheKey = status.url;
+                                const cachedStatus = statusCache.get(cacheKey);
+
+                                if (!cachedStatus ||
+                                    cachedStatus.status !== status.status ||
+                                    cachedStatus.response_time !== status.response_time ||
+                                    cachedStatus.status_code !== status.status_code) {
+
+                                    statusCache.set(cacheKey, status);
+                                    updateSingleWebsiteStatus(status);
+                                }
+                            });
+                        }
+                    } catch (error) {
+                        console.error('Error polling website status:', error);
+                    } finally {
+                        isPolling = false;
+                    }
+                }
+
+                function updateDashboard() {
+                    console.log('Updating dashboard...');
+                    const statusLoader = document.getElementById('status-loader');
+                    if (statusLoader) {
+                        statusLoader.classList.remove('hidden');
+                    }
+
+                    return axios.get('/get_updates', { params: { _: new Date().getTime() } })
+                        .then(function (response) {
+                            console.log('Got dashboard update:', response.data);
+                            if (response.data && response.data.websites) {
+                                updateWebsiteList(response.data.websites);
+                            }
+                            if (response.data && response.data.data) {
+                                updateStatusTable(response.data.data);
+                            }
+                        })
+                        .catch(function (error) {
+                            console.error('Error updating dashboard:', error);
+                            showFlashMessage('Error updating dashboard', 'error');
+                        })
+                        .finally(function () {
+                            if (statusLoader) {
+                                statusLoader.classList.add('hidden');
+                            }
+                        });
+                }
+
+                // Email Management Functions
+                function loadEmails() {
+                    axios.get('/get_emails')
+                        .then(function (response) {
+                            emailList = response.data.emails;
+                            updateEmailList();
+                        })
+                        .catch(function (error) {
+                            showFlashMessage('Error loading emails', 'error');
+                        });
+                }
+
+                function updateEmailList() {
+                    const listElement = document.getElementById('emailList');
+                    listElement.innerHTML = '';
+                    emailList.forEach(function (email) {
+                        const item = document.createElement('div');
+                        item.className = 'email-item';
+                        item.innerHTML = `
+                            <span>${email}</span>
+                            <div>
+                                <button onclick="setActiveEmail('${email}')" 
+                                        class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-1 px-2 rounded text-xs mr-2">
+                                    Set Active
+                                </button>
+                                <button onclick="deleteEmail('${email}')"
+                                        class="bg-red-500 hover:bg-red-700 text-white font-bold py-1 px-2 rounded text-xs">
+                                    Delete
+                                </button>
+                            </div>
+                        `;
+                        listElement.appendChild(item);
+                    });
+                }
+
+                // Global Functions (accessible from HTML)
+                window.updateWebsite = function (oldUrl) {
+                    const newUrl = prompt("Enter the new URL for the website:", oldUrl);
+                    const newCompanyName = prompt("Enter the new company name (leave empty to keep current):");
+
+                    if (newUrl && newUrl !== oldUrl) {
+                        const data = {
+                            old_url: oldUrl,
+                            new_url: newUrl
+                        };
+
+                        if (newCompanyName) {
+                            data.company_name = newCompanyName;
+                        }
+
+                        axios.post('/update_website', data)
+                            .then(function (response) {
+                                if (response.data.success) {
+                                    showFlashMessage(response.data.message, 'success');
+                                    updateDashboard();
+                                } else {
+                                    showFlashMessage(response.data.message, 'error');
+                                }
+                            })
+                            .catch(function (error) {
+                                showFlashMessage('Error updating website', 'error');
+                            });
+                    }
+                };
+
+                window.removeWebsite = function (url) {
+                    if (confirm('Are you sure you want to remove this website?')) {
+                        axios.post('/remove_website', { url: url })
+                            .then(function (response) {
+                                if (response.data.success) {
+                                    showFlashMessage(response.data.message, 'success');
+                                    updateDashboard();
+                                } else {
+                                    showFlashMessage(response.data.message, 'error');
+                                }
+                            })
+                            .catch(function (error) {
+                                showFlashMessage('Error removing website', 'error');
+                            });
+                    }
+                };
+
+                window.setActiveEmail = function (email) {
+                    axios.post('/set_active_email', { email: email })
+                        .then(function (response) {
+                            if (response.data.success) {
+                                document.getElementById('emailInput').value = email;
+                                document.getElementById('emailList').classList.add('hidden');
+                                showFlashMessage('Active email updated', 'success');
+                            }
+                        })
+                        .catch(function (error) {
+                            showFlashMessage('Error updating active email', 'error');
+                        });
+                };
+
+                window.deleteEmail = function (email) {
+                    if (confirm('Are you sure you want to delete this email?')) {
+                        axios.post('/delete_email', { email: email })
+                            .then(function (response) {
+                                if (response.data.success) {
+                                    showFlashMessage('Email deleted successfully', 'success');
+                                    loadEmails();
+                                }
+                            })
+                            .catch(function (error) {
+                                showFlashMessage('Error deleting email', 'error');
+                            });
+                    }
+                };
+
+                // Event Listeners
+                function initializeEventListeners() {
+                    // Email related listeners
+                    const emailInput = document.getElementById('emailInput');
+                    const addEmailBtn = document.getElementById('addEmailBtn');
+                    const cancelAddEmail = document.getElementById('cancelAddEmail');
+                    const confirmAddEmail = document.getElementById('confirmAddEmail');
+                    const refreshMonitoringBtn = document.getElementById('refreshMonitoringBtn');
+                    const addWebsiteForm = document.getElementById('add-website-form');
+                    const sendAlertEmailBtn = document.getElementById('send-alert-email');
+                    const toggleWebsitesBtn = document.getElementById('toggle-websites-btn');
+                    const websitesContainer = document.getElementById('websites-container');
+                    const chevronIcon = document.getElementById('chevron-icon');
+
+                    const searchInput = document.getElementById('website-search');
+                    const searchResults = document.getElementById('search-results');
+                    const searchResultsList = document.getElementById('search-results-list');
+                    const noResults = document.getElementById('no-results');
+                    const searchStats = document.getElementById('search-stats');
+                    const clearSearchBtn = document.getElementById('clear-search');
+
+                    if (toggleWebsitesBtn && websitesContainer && chevronIcon) {
+                        toggleWebsitesBtn.addEventListener('click', function () {
+                            const isOpen = websitesContainer.classList.contains('max-h-0');
+
+                            if (isOpen) {
+                                websitesContainer.classList.remove('max-h-0');
+                                websitesContainer.classList.add('max-h-[1000px]');
+                                chevronIcon.innerHTML = `
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+            `;
+                            } else {
+                                websitesContainer.classList.remove('max-h-[1000px]');
+                                websitesContainer.classList.add('max-h-0');
+                                chevronIcon.innerHTML = `
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            `;
+                            }
+                        });
+                    }
+
+                    if (emailInput) {
+                        emailInput.addEventListener('click', function () {
+                            document.getElementById('emailList').classList.remove('hidden');
+                            loadEmails();
+                        });
+                    }
+
+                    if (addEmailBtn) {
+                        addEmailBtn.addEventListener('click', function () {
+                            document.getElementById('addEmailDialog').classList.remove('hidden');
+                        });
+                    }
+
+                    if (cancelAddEmail) {
+                        cancelAddEmail.addEventListener('click', function () {
+                            document.getElementById('addEmailDialog').classList.add('hidden');
+                            document.getElementById('newEmailInput').value = '';
+                        });
+                    }
+
+                    if (confirmAddEmail) {
+                        confirmAddEmail.addEventListener('click', function () {
+                            const newEmail = document.getElementById('newEmailInput').value;
+                            if (newEmail) {
+                                addNewEmail(newEmail);
+                            }
+                        });
+                    }
+
+                    if (refreshMonitoringBtn) {
+                        refreshMonitoringBtn.addEventListener('click', function () {
+                            const button = this;
+                            setLoadingState(button, true);
+
+                            statusCache.clear();
+                            axios.post('/refresh_monitoring')
+                                .then(function (response) {
+                                    if (response.data.success) {
+                                        showFlashMessage('Status refreshed successfully', 'success');
+                                        updateDashboard();
+                                    } else {
+                                        showFlashMessage(response.data.error || 'Error refreshing monitoring', 'error');
+                                    }
+                                })
+                                .catch(function (error) {
+                                    console.error('Refresh error:', error);
+                                    showFlashMessage('Error refreshing monitoring: ' + error.message, 'error');
+                                })
+                                .finally(function () {
+                                    setLoadingState(button, false);
+                                });
+                        });
+                    }
+
+                    if (addWebsiteForm) {
+                        addWebsiteForm.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            const newWebsite = document.getElementById('new_website').value;
+                            const companyName = document.getElementById('company_name').value;
+                            const loader = document.getElementById('add-website-loader');
+
+                            if (loader) loader.classList.remove('hidden');
+
+                            axios.post('/add_website', {
+                                new_website: newWebsite,
+                                company_name: companyName
+                            })
+                                .then(function (response) {
+                                    if (response.data.success) {
+                                        showFlashMessage(response.data.message, 'success');
+                                        document.getElementById('new_website').value = '';
+                                        document.getElementById('company_name').value = '';
+                                        updateDashboard();
+                                    } else {
+                                        showFlashMessage(response.data.message, 'error');
+                                    }
+                                })
+                                .catch(function (error) {
+                                    showFlashMessage('Error adding website', 'error');
+                                })
+                                .finally(function () {
+                                    if (loader) loader.classList.add('hidden');
+                                });
+                        });
+                    }
+
+                    if (sendAlertEmailBtn) {
+                        sendAlertEmailBtn.addEventListener('click', function () {
+                            if (!confirm('Are you sure you want to send a status email?')) return;
+
+                            setLoadingState(this, true);
+
+                            axios.post('/send_status_email')
+                                .then(function (response) {
+                                    if (response.data.success) {
+                                        showFlashMessage('Status email sent successfully', 'success');
+                                    } else {
+                                        showFlashMessage(response.data.message || 'Failed to send status email', 'error');
+                                    }
+                                })
+                                .catch(function (error) {
+                                    showFlashMessage('Error sending status email: ' + error.message, 'error');
+                                })
+                                .finally(() => {
+                                    setLoadingState(this, false);
+                                });
+                        });
+                    }
+
+                    // Global click handler for email dropdown
+                    document.addEventListener('click', function (event) {
+                        const dropdown = document.querySelector('.email-dropdown');
+                        const emailList = document.getElementById('emailList');
+                        if (dropdown && emailList && !dropdown.contains(event.target)) {
+                            emailList.classList.add('hidden');
+                        }
+                    });
+                    // Add helper CSS styles
+                    const style = document.createElement('style');
+                    style.textContent = `
+            .button-loading {
+                position: relative;
+                cursor: not-allowed;
+                opacity: 0.7;
+            }
+            
+            .button-loading .loader {
+                border: 2px solid #f3f3f3;
+                border-top: 2px solid #3498db;
+                border-radius: 50%;
+                width: 16px;
+                height: 16px;
+                animation: spin 1s linear infinite;
+                display: inline-block;
+                vertical-align: middle;
+                margin-right: 8px;
+            }
+
+            @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+        `;
+                    document.head.appendChild(style);
+                }
+
+                // Function to handle single website status update
+                function updateSingleWebsiteStatus(statusData) {
+                    const tableBody = document.getElementById('status-table-body');
+                    if (!tableBody) return;
+
+                    // Find existing row for this website
+                    const rows = tableBody.getElementsByTagName('tr');
+                    for (let row of rows) {
+                        const urlCell = row.querySelector('td:nth-child(3)');
+                        if (urlCell && urlCell.textContent.trim() === statusData.url) {
+                            // Update status cell
+                            const statusCell = row.querySelector('td:nth-child(4)');
+                            if (statusCell) {
+                                const oldStatus = statusCell.textContent.trim();
+                                const newStatus = statusData.status;
+
+                                if (oldStatus !== newStatus) {
+                                    statusCell.innerHTML = `<span class="${newStatus === 'Up' ? 'status-up' : 'status-down'}">${newStatus}</span>`;
+
+                                    // Show flash message for status change
+                                    const message = `${statusData.url} is now ${newStatus}`;
+                                    const type = newStatus === 'Up' ? 'success' : 'error';
+                                    showFlashMessage(message, type);
+                                }
+                            }
+
+                            // Update response time
+                            const responseTimeCell = row.querySelector('td:nth-child(5)');
+                            if (responseTimeCell) {
+                                responseTimeCell.textContent = statusData.response_time ? `${statusData.response_time} s` : '-';
+                            }
+
+                            // Update status code
+                            const statusCodeCell = row.querySelector('td:nth-child(6)');
+                            if (statusCodeCell) {
+                                statusCodeCell.textContent = statusData.status_code || '-';
+                            }
+
+                            // Update SSL status
+                            const sslCell = row.querySelector('td:nth-child(7)');
+                            if (sslCell) {
+                                sslCell.textContent = statusData.ssl_valid ? 'Yes' : 'No';
+                            }
+
+                            // Update SSL days remaining
+                            const sslDaysCell = row.querySelector('td:nth-child(8)');
+                            if (sslDaysCell) {
+                                sslDaysCell.textContent = statusData.ssl_days_remaining || '-';
+                            }
+
+                            // Update domain days remaining
+                            const domainDaysCell = row.querySelector('td:nth-child(9)');
+                            if (domainDaysCell) {
+                                domainDaysCell.textContent = statusData.domain_days_remaining || '-';
+                            }
+
+                            // Update timestamp
+                            const timestampCell = row.querySelector('td:nth-child(1)');
+                            if (timestampCell) {
+                                timestampCell.textContent = new Date().toLocaleString();
+                            }
+
+                            break;
+                        }
+                    }
+                }
+
+                // Initialize search functionality
+                // Update the initializeSearch function
+                function initializeSearch() {
+                    const searchInput = document.getElementById('website-search');
+                    const searchResults = document.getElementById('search-results');
+                    const searchResultsList = document.getElementById('search-results-list');
+                    const noResults = document.getElementById('no-results');
+                    const searchStats = document.getElementById('search-stats');
+                    const clearSearchBtn = document.getElementById('clear-search');
+
+                    // Update keyboard shortcut text based on OS
+                    const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+                    const shortcutText = isMac ? '⌘ K' : 'Ctrl K';
+                    const searchShortcut = document.getElementById('search-shortcut');
+                    if (searchShortcut) {
+                        searchShortcut.textContent = shortcutText;
+                    }
+
+                    // Keyboard shortcut
+                    document.addEventListener('keydown', function (e) {
+                        if ((isMac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                            e.preventDefault();
+                            searchInput.focus();
+                        }
+                        if (e.key === 'Escape') {
+                            closeSearch();
+                        }
+                    });
+
+                    // Search input event listeners
+                    if (searchInput) {
+                        // Input event for real-time search
+                        searchInput.addEventListener('input', function () {
+                            const query = this.value.trim();
+                            performSearch(query);
+                            updateClearButton(query);
+
+                            // Show/hide search results
+                            if (query.length > 0) {
+                                searchResults.classList.remove('hidden');
+                            } else {
+                                searchResults.classList.add('hidden');
+                            }
+                        });
+
+                        // Focus event
+                        searchInput.addEventListener('focus', function () {
+                            const query = this.value.trim();
+                            if (query.length > 0) {
+                                searchResults.classList.remove('hidden');
+                                performSearch(query);
+                            }
+                        });
+                    }
+
+                    // Clear search button
+                    if (clearSearchBtn) {
+                        clearSearchBtn.addEventListener('click', function () {
+                            if (searchInput) {
+                                searchInput.value = '';
+                                searchInput.focus();
+                                searchResults.classList.add('hidden');
+                                updateClearButton('');
+                            }
+                        });
+                    }
+
+                    // Click outside to close
+                    document.addEventListener('click', function (e) {
+                        if (!searchResults.contains(e.target) && e.target !== searchInput) {
+                            searchResults.classList.add('hidden');
+                        }
+                    });
+                }
+
+                function updateClearButton(searchValue) {
+                    const clearSearchBtn = document.getElementById('clear-search');
+                    if (clearSearchBtn) {
+                        if (searchValue.length > 0) {
+                            clearSearchBtn.classList.remove('hidden');
+                        } else {
+                            clearSearchBtn.classList.add('hidden');
+                        }
+                    }
+                }
+
+                function closeSearch() {
+                    const searchResults = document.getElementById('search-results');
+                    if (searchResults) {
+                        searchResults.classList.add('hidden');
+                    }
+                }
+
+                function performSearch(query) {
+                    const searchResultsList = document.getElementById('search-results-list');
+                    const noResults = document.getElementById('no-results');
+                    const searchStats = document.getElementById('search-stats');
+
+                    if (!searchResultsList || !noResults || !searchStats) return;
+
+                    // Get data from the status table since that's where our data is
+                    const tableBody = document.getElementById('status-table-body');
+                    const websites = [];
+
+                    if (tableBody) {
+                        const rows = tableBody.getElementsByTagName('tr');
+                        for (let row of rows) {
+                            const cells = row.getElementsByTagName('td');
+                            if (cells.length >= 9) {
+                                websites.push({
+                                    timestamp: cells[0].textContent,
+                                    company_name: cells[1].textContent,
+                                    url: cells[2].textContent.trim(),
+                                    status: cells[3].textContent.trim(),
+                                    response_time: cells[4].textContent,
+                                    status_code: cells[5].textContent,
+                                    ssl_valid: cells[6].textContent,
+                                    ssl_days: cells[7].textContent,
+                                    domain_days: cells[8].textContent,
+                                    row: row // Store reference to the table row
+                                });
+                            }
+                        }
+                    }
+
+                    // Filter websites based on search query
+                    const results = websites.filter(website => {
+                        const searchString = query.toLowerCase();
+                        return website.url.toLowerCase().includes(searchString) ||
+                            website.company_name.toLowerCase().includes(searchString);
+                    });
+
+                    // Update search stats
+                    searchStats.textContent = query ? `${results.length} results found` : `${websites.length} total websites`;
+
+                    // Clear previous results
+                    searchResultsList.innerHTML = '';
+
+                    if (results.length === 0) {
+                        noResults.classList.remove('hidden');
+                        searchResultsList.classList.add('hidden');
+                    } else {
+                        noResults.classList.add('hidden');
+                        searchResultsList.classList.remove('hidden');
+
+                        // Display results
+                        results.forEach(website => {
+                            const li = document.createElement('li');
+                            li.className = 'py-3 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors duration-150';
+
+                            // Add click handler
+                            li.addEventListener('click', () => {
+                                // Close search results
+                                document.getElementById('search-results').classList.add('hidden');
+
+                                // Remove any existing highlights
+                                const allRows = tableBody.getElementsByTagName('tr');
+                                Array.from(allRows).forEach(row => {
+                                    row.classList.remove('highlight-row');
+                                });
+
+                                // Scroll the row into view first
+                                website.row.scrollIntoView({
+                                    behavior: 'smooth',
+                                    block: 'center'
+                                });
+
+                                // Add highlight with a slight delay to ensure scroll is complete
+                                setTimeout(() => {
+                                    website.row.classList.add('highlight-row');
+
+                                    // Remove highlight class after animation
+                                    setTimeout(() => {
+                                        website.row.classList.remove('highlight-row');
+                                    }, 800); // Match this to the animation duration
+                                }, 100);
+                            });
+
+                            li.innerHTML = `
+                <div class="px-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h3 class="text-sm font-medium text-gray-900">${website.company_name}</h3>
+                            <span class="text-sm text-blue-600">${website.url}</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-1 text-xs font-medium rounded-full 
+                                ${website.status === 'Up' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                ${website.status}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `;
+                            searchResultsList.appendChild(li);
+                        });
+                    }
+                }
+
+                function updateSearchResults(results, query) {
+                    const searchResultsList = document.getElementById('search-results-list');
+                    const noResults = document.getElementById('no-results');
+                    const searchStats = document.getElementById('search-stats');
+                    const searchResults = document.getElementById('search-results');
+
+                    if (!searchResultsList || !noResults || !searchStats || !searchResults) return;
+
+                    searchResultsList.innerHTML = '';
+                    searchResults.classList.remove('hidden');
+
+                    if (query.length === 0) {
+                        searchStats.textContent = `${websiteData.length} total websites`;
+                        noResults.classList.add('hidden');
+                        results = websiteData.slice(0, 5); // Show first 5 websites when no search
+                    } else {
+                        searchStats.textContent = `${results.length} results found`;
+                        if (results.length === 0) {
+                            noResults.classList.remove('hidden');
+                            searchResultsList.classList.add('hidden');
+                            return;
+                        }
+                    }
+
+                    noResults.classList.add('hidden');
+                    searchResultsList.classList.remove('hidden');
+
+                    results.forEach(website => {
+                        const li = document.createElement('li');
+                        li.className = 'py-3 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors duration-150';
+
+                        // Add onClick handler to make the item clickable
+                        li.onclick = () => {
+                            window.open(website.url, '_blank');
+                        };
+
+                        li.innerHTML = `
+            <div class="px-4">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-medium text-gray-900">${website.company_name}</h3>
+                        <span class="text-sm text-blue-600">${website.url}</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="px-2 py-1 text-xs font-medium rounded-full 
+                            ${website.status === 'Up' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                            ${website.status}
+                        </span>
+                        <span class="text-sm text-gray-500">
+                            ${website.response_time ? `${website.response_time}ms` : ''}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        `;
+                        searchResultsList.appendChild(li);
+                    });
+                }
+
+                // Add highlights for matching text (add this new function)
+                function highlightMatch(text, query) {
+                    if (!query) return text;
+                    const regex = new RegExp(`(${query})`, 'gi');
+                    return text.replace(regex, '<mark class="bg-yellow-200 rounded-sm">$1</mark>');
+                }
+
+                // Update the existing updateDashboard function to populate websiteData
+                const originalUpdateDashboard = updateDashboard;
+                updateDashboard = function () {
+                    return originalUpdateDashboard().then(() => {
+                        // After dashboard updates, update the websiteData array
+                        if (statusCache) {
+                            websiteData = Array.from(statusCache.values());
+                            // Update search stats if visible
+                            if (!searchResults.classList.contains('hidden')) {
+                                performSearch(searchInput.value);
+                            }
+                        }
+                    });
+                };
+
+
+
+                // Function to add new email
+                function addNewEmail(email) {
+                    axios.post('/add_email', { email: email })
+                        .then(function (response) {
+                            if (response.data.success) {
+                                document.getElementById('addEmailDialog').classList.add('hidden');
+                                document.getElementById('newEmailInput').value = '';
+                                showFlashMessage('Email added successfully', 'success');
+                                loadEmails();
+                            }
+                        })
+                        .catch(function (error) {
+                            showFlashMessage('Error adding email', 'error');
+                        });
+                }
+
+                // Main initialization function
+                function initialize() {
+                    console.log('Starting initialization...');
+
+                    // Set up intervals for updates
+                    const updateInterval = setInterval(updateDashboard, 30000);
+                    const pollingInterval = setInterval(pollWebsiteStatus, POLLING_INTERVAL);
+
+                    // Initialize event listeners
+                    initializeEventListeners();
+                    initializeSearch();
+
+                    // Initial dashboard update
+                    updateDashboard()
+                        .then(() => {
+                            console.log('Initial dashboard update complete');
+                        })
+                        .catch(error => {
+                            console.error('Error during initialization:', error);
+                        });
+
+                    // Cleanup on page unload
+                    window.addEventListener('unload', () => {
+                        clearInterval(updateInterval);
+                        clearInterval(pollingInterval);
+                    });
+                }
+
+                // Start the application
+                initialize();
+            });
+        </script>
+</body>
+
+</html>
